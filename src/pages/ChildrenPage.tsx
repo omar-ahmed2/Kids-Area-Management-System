@@ -68,8 +68,7 @@ const ChildrenPage: React.FC = () => {
                 <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">ولي الأمر</th>
                 <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">رقم الهاتف</th>
                 <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">عدد الزيارات</th>
-                <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الفروع المفضلة</th>
-                <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">التصنيف</th>
+                <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الفروع</th>
                 <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">آخر زيارة</th>
                 <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">إجراءات</th>
               </tr>
@@ -119,9 +118,7 @@ const ChildrenPage: React.FC = () => {
                           )) : <span className="text-xs text-[var(--text-muted)]">لا يوجد</span>}
                         </div>
                       </td>
-                      <td className="px-6 py-4">
-                         <span className="text-xs font-bold bg-gray-100 px-2 py-1 rounded">{child.category || '-'}</span>
-                      </td>
+
                       <td className="px-6 py-4 text-sm font-medium text-[var(--text-muted)]">
                         {lastSession ? formatDate(lastSession.checkIn) : 'لا يوجد'}
                       </td>
@@ -161,7 +158,7 @@ const ChildrenPage: React.FC = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-6 py-20 text-center">
+                  <td colSpan={9} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center justify-center opacity-40">
                       <span className="mb-4"><FaChild size={64} /></span>
                       <p className="text-xl font-bold font-display">لا يوجد أطفال يطابقون البحث</p>

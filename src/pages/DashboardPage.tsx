@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAppContext } from '../context/AppContext';
 import { StatCard } from '../components/dashboard/StatCard';
-import { ActivityChart } from '../components/dashboard/ActivityChart';
 import { Badge } from '../components/ui/Badge';
+
+const ActivityChart = React.lazy(() => import('../components/dashboard/ActivityChart').then(m => ({ default: m.ActivityChart })));
 import { 
   FaCodeBranch, FaChild, FaPlay, FaMoneyBillWave, 
-  FaClock, FaMapMarkerAlt, FaSignInAlt, FaSignOutAlt, FaCoffee
+  FaClock, FaMapMarkerAlt, FaSignInAlt, FaSignOutAlt, FaCoffee,
+  FaUserPlus, FaFileAlt
 } from 'react-icons/fa';
 import { formatCurrency } from '../utils/formatCurrency';
 import { formatTime } from '../utils/formatDate';
@@ -18,54 +20,62 @@ const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
 
   const isSuperAdmin = currentUser?.role === 'super_admin';
+  const today = useMemo(() => new Date().toISOString().split('T')[0], []);
 
-  // Stats for Super Admin
-  const activeBranches = data.branches.filter(b => b.isActive).length;
-  const totalChildren = data.children.length;
-  const activeSessions = data.sessions.filter(s => s.status === 'active').length;
-  
-  const today = new Date().toISOString().split('T')[0];
-  const todayRevenue = data.financeEntries
-    .filter(e => e.createdAt.startsWith(today) && e.type !== 'company_expense')
-    .reduce((sum, e) => sum + e.amount, 0);
+  // Memoize Stats Calculations
+  const stats = useMemo(() => {
+    if (isSuperAdmin) {
+      const activeBranches = data.branches.filter(b => b.isActive).length;
+      const totalChildren = data.children.length;
+      const activeSessions = data.sessions.filter(s => s.status === 'active').length;
+      const todayRevenue = data.financeEntries
+        .filter(e => e.createdAt.startsWith(today) && e.type !== 'company_expense')
+        .reduce((sum, e) => sum + e.amount, 0);
+      
+      return { activeBranches, totalChildren, activeSessions, todayRevenue };
+    } else {
+      const branchSessions = data.sessions.filter(s => s.branchId === currentUser?.branchId);
+      const branchActiveSessions = branchSessions.filter(s => s.status === 'active').length;
+      const branchTodaySessions = branchSessions.filter(s => s.checkIn.startsWith(today)).length;
+      const branchTodayRevenue = data.financeEntries
+        .filter(e => e.branchId === currentUser?.branchId && e.createdAt.startsWith(today) && e.type !== 'company_expense')
+        .reduce((sum, e) => sum + e.amount, 0);
+      const branchCafeteriaRevenue = data.financeEntries
+        .filter(e => e.branchId === currentUser?.branchId && e.createdAt.startsWith(today) && e.type === 'cafeteria_revenue')
+        .reduce((sum, e) => sum + e.amount, 0);
+        
+      return { branchActiveSessions, branchTodaySessions, branchTodayRevenue, branchCafeteriaRevenue };
+    }
+  }, [isSuperAdmin, data, currentUser?.branchId, today]);
 
-  // Stats for Branch Admin
-  const branchSessions = data.sessions.filter(s => s.branchId === currentUser?.branchId);
-  const branchActiveSessions = branchSessions.filter(s => s.status === 'active').length;
-  const branchTodaySessions = branchSessions.filter(s => s.checkIn.startsWith(today)).length;
-  const branchTodayRevenue = data.financeEntries
-    .filter(e => e.branchId === currentUser?.branchId && e.createdAt.startsWith(today) && e.type !== 'company_expense')
-    .reduce((sum, e) => sum + e.amount, 0);
-  const branchCafeteriaRevenue = data.financeEntries
-    .filter(e => e.branchId === currentUser?.branchId && e.createdAt.startsWith(today) && e.type === 'cafeteria_revenue')
-    .reduce((sum, e) => sum + e.amount, 0);
-
-  const recentSessions = [...data.sessions]
+  const recentSessions = useMemo(() => [...data.sessions]
     .sort((a, b) => new Date(b.checkIn).getTime() - new Date(a.checkIn).getTime())
-    .slice(0, 10);
+    .slice(0, 10), [data.sessions]);
 
-  // Real Chart data (Aggregating today's sessions hourly)
-  const todaySessions = data.sessions.filter(s => s.checkIn.startsWith(today));
-  const dashboardSessions = isSuperAdmin ? todaySessions : todaySessions.filter(s => s.branchId === currentUser?.branchId);
+  // Memoize Chart Data
+  const chartData = useMemo(() => {
+    const todaySessions = data.sessions.filter(s => s.checkIn.startsWith(today));
+    const dashboardSessions = isSuperAdmin ? todaySessions : todaySessions.filter(s => s.branchId === currentUser?.branchId);
 
-  const hours = [
-    { label: '8ص', start: 8, end: 9 },
-    { label: '10ص', start: 10, end: 11 },
-    { label: '12م', start: 12, end: 13 },
-    { label: '2م', start: 14, end: 15 },
-    { label: '4م', start: 16, end: 17 },
-    { label: '6م', start: 18, end: 19 },
-    { label: '8م', start: 20, end: 21 },
-    { label: '10م', start: 22, end: 23 }
-  ];
+    const hours = [
+      { label: '8ص', start: 8, end: 9 },
+      { label: '10ص', start: 10, end: 11 },
+      { label: '12م', start: 12, end: 13 },
+      { label: '2م', start: 14, end: 15 },
+      { label: '4م', start: 16, end: 17 },
+      { label: '6م', start: 18, end: 19 },
+      { label: '8م', start: 20, end: 21 },
+      { label: '10م', start: 22, end: 23 }
+    ];
 
-  const chartData = hours.map(h => {
-    const count = dashboardSessions.filter(s => {
-      const sessionHour = new Date(s.checkIn).getHours();
-      return sessionHour >= h.start && sessionHour <= h.end;
-    }).length;
-    return { hour: h.label, count };
-  });
+    return hours.map(h => {
+      const count = dashboardSessions.filter(s => {
+        const sessionHour = new Date(s.checkIn).getHours();
+        return sessionHour >= h.start && sessionHour <= h.end;
+      }).length;
+      return { hour: h.label, count };
+    });
+  }, [data.sessions, isSuperAdmin, currentUser?.branchId, today]);
 
   return (
     <div className="space-y-8">
@@ -75,28 +85,28 @@ const DashboardPage: React.FC = () => {
           <>
             <StatCard 
               title="إجمالي الفروع النشطة" 
-              value={activeBranches} 
+              value={stats.activeBranches} 
               description="عدد الفروع المفعلة حالياً في النظام" 
               icon={<FaCodeBranch />} 
               variant="indigo"
             />
             <StatCard 
               title="الأطفال المسجلين" 
-              value={totalChildren} 
+              value={stats.totalChildren} 
               description="إجمالي الأطفال على مستوى جميع الفروع" 
               icon={<FaChild />} 
               variant="purple"
             />
             <StatCard 
               title="جلسات نشطة الآن" 
-              value={activeSessions} 
+              value={stats.activeSessions} 
               description="عدد الأطفال الموجودين في جميع الفروع الآن" 
               icon={<FaPlay />} 
               variant="green"
             />
             <StatCard 
               title="إيرادات اليوم" 
-              value={formatCurrency(todayRevenue)} 
+              value={formatCurrency(stats.todayRevenue)} 
               description="إجمالي إيرادات الجلسات والكافتيريا اليوم" 
               icon={<FaMoneyBillWave />} 
               variant="orange"
@@ -106,28 +116,28 @@ const DashboardPage: React.FC = () => {
           <>
             <StatCard 
               title="الأطفال الآن" 
-              value={branchActiveSessions} 
+              value={stats.branchActiveSessions} 
               description="الأطفال الموجودين في فرعك في هذه اللحظة" 
               icon={<FaChild />} 
               variant="indigo"
             />
             <StatCard 
               title="جلسات اليوم" 
-              value={branchTodaySessions} 
+              value={stats.branchTodaySessions} 
               description="عدد الجلسات المسجلة في فرعك اليوم" 
               icon={<FaClock />} 
               variant="teal"
             />
             <StatCard 
               title="إيرادات اليوم" 
-              value={formatCurrency(branchTodayRevenue)} 
+              value={formatCurrency(stats.branchTodayRevenue)} 
               description="إجمالي إيرادات الجلسات والكافتيريا لفرعك اليوم" 
               icon={<FaMoneyBillWave />} 
               variant="green"
             />
             <StatCard 
               title="إيرادات الكافتيريا" 
-              value={formatCurrency(branchCafeteriaRevenue)} 
+              value={formatCurrency(stats.branchCafeteriaRevenue)} 
               description="مبيعات الكافتيريا في فرعك اليوم" 
               icon={<FaCoffee />} 
               variant="pink"
@@ -145,11 +155,13 @@ const DashboardPage: React.FC = () => {
               <h3 className="text-xl font-bold font-display text-[var(--text-primary)] mb-6">
                 {isSuperAdmin ? 'نشاط الجلسات في جميع الفروع اليوم' : 'نشاط جلسات الفرع اليوم'}
               </h3>
-              <ActivityChart data={chartData} />
+              <React.Suspense fallback={<div className="w-full h-[350px] skeleton rounded-xl"></div>}>
+                <ActivityChart data={chartData} />
+              </React.Suspense>
             </div>
 
             {/* Quick Actions - Integrated into Sidebar/Top Section */}
-            <div className="bg-white p-6 rounded-[var(--radius-card)] shadow-[var(--shadow-card)]">
+            <div className="bg-white p-6 rounded-[var(--radius-card)] shadow-[var(--shadow-card)] h-fit">
                <h3 className="text-lg font-bold font-display text-[var(--text-primary)] mb-6">روابط سريعة</h3>
                <div className="grid grid-cols-2 gap-3">
                  <button onClick={() => navigate('/check-in')} className="flex flex-col items-center gap-2 p-4 bg-indigo-50 rounded-xl hover:bg-indigo-100 transition-colors group">
@@ -160,6 +172,10 @@ const DashboardPage: React.FC = () => {
                    <span className="text-2xl text-rose-600 group-hover:scale-110 transition-transform"><FaSignOutAlt /></span>
                    <span className="text-xs font-bold text-rose-800">خروج طفل</span>
                  </button>
+                 <button onClick={() => navigate('/children')} className="flex flex-col items-center gap-2 p-4 bg-purple-50 rounded-xl hover:bg-purple-100 transition-colors group">
+                   <span className="text-2xl text-purple-600 group-hover:scale-110 transition-transform"><FaUserPlus /></span>
+                   <span className="text-xs font-bold text-purple-800">إضافة طفل</span>
+                 </button>
                  <button onClick={() => navigate('/cafeteria')} className="flex flex-col items-center gap-2 p-4 bg-emerald-50 rounded-xl hover:bg-emerald-100 transition-colors group">
                    <span className="text-2xl text-emerald-600 group-hover:scale-110 transition-transform"><FaCoffee /></span>
                    <span className="text-xs font-bold text-emerald-800">طلب بوفيه</span>
@@ -167,6 +183,10 @@ const DashboardPage: React.FC = () => {
                  <button onClick={() => navigate('/finance')} className="flex flex-col items-center gap-2 p-4 bg-orange-50 rounded-xl hover:bg-orange-100 transition-colors group">
                    <span className="text-2xl text-orange-600 group-hover:scale-110 transition-transform"><FaMoneyBillWave /></span>
                    <span className="text-xs font-bold text-orange-800">المالية</span>
+                 </button>
+                 <button onClick={() => navigate('/reports')} className="flex flex-col items-center gap-2 p-4 bg-blue-50 rounded-xl hover:bg-blue-100 transition-colors group">
+                   <span className="text-2xl text-blue-600 group-hover:scale-110 transition-transform"><FaFileAlt /></span>
+                   <span className="text-xs font-bold text-blue-800">التقارير</span>
                  </button>
                </div>
             </div>

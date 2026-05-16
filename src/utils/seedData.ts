@@ -4,7 +4,7 @@ export const INITIAL_DATA: AppData = {
   users: [
     {
       id: 'super_admin_1',
-      name: 'المدير العام',
+      name: 'Admin',
       email: 'kidsarea@gmail.com',
       password: 'kidsarea@2026',
       role: 'super_admin',
