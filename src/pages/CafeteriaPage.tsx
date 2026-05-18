@@ -57,7 +57,8 @@ const CafeteriaPage: React.FC = () => {
     childSearch: '',
     selectedChildId: '',
     items: [] as { menuItemId: string, menuItemName: string, qty: number, unitPrice: number, subtotal: number }[],
-    editingOrderId: null as string | null
+    editingOrderId: null as string | null,
+    discountPercent: 0
   });
 
   const categories = ['مشروبات', 'سناكس', 'وجبات', 'متنوعات'];
@@ -189,7 +190,10 @@ const CafeteriaPage: React.FC = () => {
     if (!currentUser) return;
 
     try {
-      const totalAmount = orderForm.items.reduce((sum, item) => sum + item.subtotal, 0);
+      const baseTotal = orderForm.items.reduce((sum, item) => sum + item.subtotal, 0);
+      const totalAmount = orderForm.discountPercent 
+        ? Math.ceil(baseTotal - (baseTotal * orderForm.discountPercent / 100))
+        : baseTotal;
       
       // Determine the correct branch:
       // 1. If child has an active session, use that session's branch.
@@ -222,7 +226,8 @@ const CafeteriaPage: React.FC = () => {
             totalAmount,
             createdBy: currentUser.id,
             shiftId: activeShift ? activeShift.id : null,
-            status: 'completed'
+            status: 'completed',
+            discountPercent: orderForm.discountPercent
           });
           toast.success('تم تسجيل الطلب للطفل بنجاح');
         } else {
@@ -235,7 +240,8 @@ const CafeteriaPage: React.FC = () => {
             totalAmount,
             createdBy: currentUser.id,
             shiftId: activeShift ? activeShift.id : null,
-            status: 'pending'
+            status: 'pending',
+            discountPercent: orderForm.discountPercent
           });
           toast.success('تم فتح الفاتورة المفتوحة بنجاح');
         }
@@ -248,7 +254,8 @@ const CafeteriaPage: React.FC = () => {
         childSearch: '', 
         selectedChildId: '', 
         items: [], 
-        editingOrderId: null 
+        editingOrderId: null,
+        discountPercent: 0
       });
       
       if (orderForm.orderType === 'cafe' && !orderForm.editingOrderId) {
@@ -266,7 +273,8 @@ const CafeteriaPage: React.FC = () => {
       childSearch: '',
       selectedChildId: '',
       items: order.items,
-      editingOrderId: order.id
+      editingOrderId: order.id,
+      discountPercent: order.discountPercent || 0
     });
     setIsOrderAddingOpen(true);
     setIsItemAddingOpen(false);
@@ -432,7 +440,7 @@ const CafeteriaPage: React.FC = () => {
           }}
           onOpenNewOrder={() => {
             setIsOrderAddingOpen(true);
-            setOrderForm({ orderType: 'cafe', customerName: '', childSearch: '', selectedChildId: '', items: [], editingOrderId: null });
+            setOrderForm({ orderType: 'cafe', customerName: '', childSearch: '', selectedChildId: '', items: [], editingOrderId: null, discountPercent: 0 });
           }}
         />
       ) : (

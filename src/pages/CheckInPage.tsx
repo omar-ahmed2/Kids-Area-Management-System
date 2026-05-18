@@ -8,8 +8,8 @@ import { Modal } from '../components/ui/Modal';
 import { Badge } from '../components/ui/Badge';
 import { Select } from '../components/ui/Select';
 import { 
-  FaSearch, FaChild, FaUser, FaPhone, 
-  FaStickyNote, FaClock, FaSun, FaPlusCircle,
+  FaSearch, FaChild, FaUser, FaPhone, FaTimes, 
+  FaStickyNote, FaClock, FaSun, FaPlusCircle, FaPlus,
   FaWalking, FaHistory, FaCodeBranch
 } from 'react-icons/fa';
 import { Child } from '../types/child.types';
@@ -23,18 +23,18 @@ const CheckInPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedChild, setSelectedChild] = useState<Child | null>(null);
+  const [selectedChildren, setSelectedChildren] = useState<Child[]>([]);
   const [isNewChild, setIsNewChild] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState(currentUser?.branchId || '');
 
   // New/Returning Child Form State
-  const [childForm, setChildForm] = useState({
-    name: '',
-    age: '',
+  const [parentForm, setParentForm] = useState({
     parentName: '',
-    parentPhone: '',
-    notes: ''
+    parentPhone: ''
   });
+  const [newChildren, setNewChildren] = useState<{ name: string; age: string; notes: string }[]>([
+    { name: '', age: '', notes: '' }
+  ]);
 
   // Reset selected branch if current user changes or if it's empty
   React.useEffect(() => {
@@ -48,13 +48,14 @@ const CheckInPage: React.FC = () => {
     sessionType: 'hourly' as 'hourly' | 'open',
     pricePerHour: '30',
     fixedPrice: '100',
-    notes: ''
+    notes: '',
+    discountPercent: '0'
   });
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     if (/^\d*$/.test(val) && val.length <= 11) {
-      setChildForm({ ...childForm, parentPhone: val });
+      setParentForm({ ...parentForm, parentPhone: val });
     }
   };
 
@@ -69,36 +70,47 @@ const CheckInPage: React.FC = () => {
   }, [searchTerm, data.children]);
 
   const handleSelectChild = (child: Child) => {
-    setSelectedChild(child);
+    setSelectedChildren(prev => {
+      if (prev.find(c => c.id === child.id)) return prev;
+      return [...prev, child];
+    });
     setSearchTerm('');
   };
 
   const handleStartSession = () => {
-    let childToUse = selectedChild;
+    let childrenToUse = [...selectedChildren];
     
     if (isNewChild) {
-      if (!childForm.name.trim() || !childForm.age || !childForm.parentName.trim() || !childForm.parentPhone.trim()) {
-        toast.error('يرجى ملء جميع الحقول المطلوبة للطفل الجديد');
+      if (!parentForm.parentName.trim() || !parentForm.parentPhone.trim()) {
+        toast.error('يرجى ملء بيانات ولي الأمر');
         return;
       }
-
-      if (childForm.parentPhone.length < 11) {
+      if (parentForm.parentPhone.length < 11) {
         toast.error('رقم الهاتف ناقص، يجب أن يكون 11 رقم');
         return;
       }
+      
+      const validChildren = newChildren.filter(c => c.name.trim() && c.age.trim());
+      if (validChildren.length === 0) {
+        toast.error('يرجى إضافة طفل واحد على الأقل ببيانات صحيحة');
+        return;
+      }
 
-      childToUse = addChild({
-        name: childForm.name,
-        age: parseInt(childForm.age),
-        parentName: childForm.parentName,
-        parentPhone: childForm.parentPhone,
-        notes: childForm.notes
+      validChildren.forEach(c => {
+        const newChild = addChild({
+          name: c.name,
+          age: parseInt(c.age),
+          parentName: parentForm.parentName,
+          parentPhone: parentForm.parentPhone,
+          notes: c.notes
+        });
+        childrenToUse.push(newChild);
       });
-      toast.success('تم تسجيل الطفل الجديد بنجاح');
+      toast.success(`تم تسجيل ${validChildren.length} أطفال جدد بنجاح`);
     }
 
-    if (!childToUse || !currentUser) {
-      toast.error('حدث خطأ في تحديد الطفل أو المستخدم');
+    if (childrenToUse.length === 0 || !currentUser) {
+      toast.error('حدث خطأ في تحديد الأطفال أو المستخدم');
       return;
     }
 
@@ -119,7 +131,8 @@ const CheckInPage: React.FC = () => {
     }
 
     addSession({
-      childId: childToUse.id,
+      childIds: childrenToUse.map(c => c.id),
+      parentPhone: childrenToUse[0]?.parentPhone,
       branchId: selectedBranchId,
       sessionType: sessionData.sessionType,
       pricePerHour: parseInt(sessionData.pricePerHour),
@@ -127,7 +140,8 @@ const CheckInPage: React.FC = () => {
       notes: sessionData.notes,
       createdBy: currentUser.id,
       checkIn: new Date().toISOString(),
-      shiftId: activeShift ? activeShift.id : null
+      shiftId: activeShift ? activeShift.id : null,
+      discountPercent: parseInt(sessionData.discountPercent) || 0
     });
 
     toast.success('تم بدء الجلسة بنجاح');
@@ -135,9 +149,10 @@ const CheckInPage: React.FC = () => {
   };
 
   const resetForm = () => {
-    setSelectedChild(null);
+    setSelectedChildren([]);
     setIsNewChild(false);
-    setChildForm({ name: '', age: '', parentName: '', parentPhone: '', notes: '' });
+    setParentForm({ parentName: '', parentPhone: '' });
+    setNewChildren([{ name: '', age: '', notes: '' }]);
   };
 
   const isSuperAdmin = currentUser?.role === 'super_admin';
@@ -166,12 +181,31 @@ const CheckInPage: React.FC = () => {
       )}
 
       {/* Step 1: Search / Select Child */}
-      {!selectedChild && !isNewChild && (
+      {!isNewChild && (
         <div className="bg-white p-8 rounded-[var(--radius-card)] shadow-[var(--shadow-card)] page-enter">
           <div className="text-center mb-8">
             <h2 className="text-2xl font-bold font-display text-[var(--text-primary)] mb-2">تسجيل دخول طفل</h2>
             <p className="text-[var(--text-secondary)] font-medium">خطوة 1: ابحث عن الطفل أو سجل طفل جديد</p>
           </div>
+
+          {selectedChildren.length > 0 && (
+            <div className="mb-6 p-4 bg-indigo-50 rounded-xl border border-indigo-100">
+              <p className="text-sm font-bold text-indigo-900 mb-2">الأطفال المضافون للجلسة:</p>
+              <div className="flex flex-wrap gap-2">
+                {selectedChildren.map(c => (
+                  <Badge key={c.id} variant="indigo" className="flex items-center gap-1">
+                    {c.name}
+                    <button 
+                      onClick={() => setSelectedChildren(prev => prev.filter(child => child.id !== c.id))}
+                      className="text-rose-500 hover:text-rose-700 font-bold ml-1"
+                    >
+                      ×
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="relative mb-6 z-10">
             <Input
@@ -186,8 +220,8 @@ const CheckInPage: React.FC = () => {
             {filteredChildren.length > 0 && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-[var(--border-light)] z-50 overflow-hidden divide-y divide-[var(--border-light)] animate-in fade-in slide-in-from-top-2 duration-300">
                 {filteredChildren.map(child => {
-                  const visits = data.sessions.filter(s => s.childId === child.id).length;
-                  const childSessions = data.sessions.filter(s => s.childId === child.id);
+                  const visits = data.sessions.filter(s => s.childIds ? s.childIds.includes(child.id) : s.childId === child.id).length;
+                  const childSessions = data.sessions.filter(s => s.childIds ? s.childIds.includes(child.id) : s.childId === child.id);
                   const lastSession = childSessions.length > 0 
                     ? [...childSessions].sort((a,b) => new Date(b.checkIn).getTime() - new Date(a.checkIn).getTime())[0]
                     : null;
@@ -247,21 +281,21 @@ const CheckInPage: React.FC = () => {
       )}
 
       {/* Step 2A: Returning Child Details */}
-      {selectedChild && !isNewChild && (
+      {selectedChildren.length === 1 && !isNewChild && (
         <div className="bg-white p-8 rounded-[var(--radius-card)] shadow-[var(--shadow-card)] page-enter border-r-4 border-indigo-500">
            <div className="flex items-start justify-between mb-8">
              <div className="flex items-center gap-6">
                 <div className="w-16 h-16 bg-indigo-600 text-white flex items-center justify-center rounded-3xl text-3xl font-bold shadow-lg">
-                  {selectedChild.name.charAt(0)}
+                  {selectedChildren[0].name.charAt(0)}
                 </div>
                 <div>
-                   <h2 className="text-2xl font-bold font-display text-[var(--text-primary)]">{selectedChild.name}</h2>
+                   <h2 className="text-2xl font-bold font-display text-[var(--text-primary)]">{selectedChildren[0].name}</h2>
                    <div className="flex gap-4 mt-2">
                       <div className="flex items-center gap-1.5 text-sm text-[var(--text-secondary)] font-bold">
-                        <span className="text-indigo-400"><FaUser /></span> {selectedChild.parentName}
+                        <span className="text-indigo-400"><FaUser /></span> {selectedChildren[0].parentName}
                       </div>
                       <div className="flex items-center gap-1.5 text-sm text-[var(--text-secondary)] font-bold">
-                        <span className="text-indigo-400"><FaPhone /></span> {selectedChild.parentPhone}
+                        <span className="text-indigo-400"><FaPhone /></span> {selectedChildren[0].parentPhone}
                       </div>
                    </div>
                 </div>
@@ -278,7 +312,7 @@ const CheckInPage: React.FC = () => {
               <div className="flex flex-wrap gap-3">
                 {Object.entries(
                   data.sessions
-                    .filter(s => s.childId === selectedChild.id)
+                    .filter(s => s.childIds ? s.childIds.includes(selectedChildren[0].id) : s.childId === selectedChildren[0].id)
                     .reduce((acc, s) => {
                       acc[s.branchId] = (acc[s.branchId] || 0) + 1;
                       return acc;
@@ -293,7 +327,7 @@ const CheckInPage: React.FC = () => {
                     </div>
                   );
                 })}
-                {data.sessions.filter(s => s.childId === selectedChild.id).length === 0 && (
+                {data.sessions.filter(s => s.childIds ? s.childIds.includes(selectedChildren[0].id) : s.childId === selectedChildren[0].id).length === 0 && (
                   <p className="text-sm text-indigo-400 font-bold italic">لا يوجد زيارات سابقة مسجلة</p>
                 )}
               </div>
@@ -305,55 +339,97 @@ const CheckInPage: React.FC = () => {
       {isNewChild && (
         <div className="bg-white p-8 rounded-[var(--radius-card)] shadow-[var(--shadow-card)] page-enter">
           <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl font-bold font-display text-[var(--text-primary)]">بيانات الطفل الجديد</h2>
+            <h2 className="text-2xl font-bold font-display text-[var(--text-primary)]">بيانات ولي الأمر والأطفال</h2>
             <Button variant="ghost" className="text-rose-500" onClick={resetForm}>إلغاء</Button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Input 
-              label="اسم الطفل *" 
-              icon={<FaChild />} 
-              placeholder="الاسم الثلاثي..."
-              value={childForm.name}
-              onChange={(e) => setChildForm({ ...childForm, name: e.target.value })}
-            />
-            <Input 
-              label="العمر *" 
-              type="number"
-              placeholder="1 - 15"
-              value={childForm.age}
-              onChange={(e) => setChildForm({ ...childForm, age: e.target.value })}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
             <Input 
               label="اسم ولي الأمر *" 
               icon={<FaUser />} 
               placeholder="الاسم كامل..."
-              value={childForm.parentName}
-              onChange={(e) => setChildForm({ ...childForm, parentName: e.target.value })}
+              value={parentForm.parentName}
+              onChange={(e) => setParentForm({ ...parentForm, parentName: e.target.value })}
             />
             <Input 
               label="رقم الهاتف *" 
               icon={<FaPhone />} 
               placeholder="01xxxxxxxxx"
-              value={childForm.parentPhone}
+              value={parentForm.parentPhone}
               onChange={handlePhoneChange}
               maxLength={11}
             />
-            <div className="md:col-span-2">
-              <label className="text-sm font-semibold text-[var(--text-primary)] block mb-1.5 mr-1 text-right">ملاحظات طبية أو إضافية</label>
-              <textarea 
-                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-[var(--radius-input)] p-4 text-right min-h-[100px] outline-none focus:border-[var(--accent-primary)] transition-all"
-                placeholder="حساسية، تعليمات خاصة..."
-                value={childForm.notes}
-                onChange={(e) => setChildForm({ ...childForm, notes: e.target.value })}
-              />
+          </div>
+
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">الأطفال</h3>
+              <Button 
+                size="sm" 
+                variant="secondary" 
+                onClick={() => setNewChildren([...newChildren, { name: '', age: '', notes: '' }])}
+                className="gap-2"
+              >
+                <FaPlus /> إضافة طفل آخر
+              </Button>
             </div>
+
+            {newChildren.map((child, index) => (
+              <div key={index} className="p-6 bg-gray-50 rounded-2xl relative space-y-4">
+                {newChildren.length > 1 && (
+                  <button 
+                    onClick={() => setNewChildren(newChildren.filter((_, i) => i !== index))}
+                    className="absolute top-4 left-4 text-rose-500 hover:text-rose-700 transition-colors"
+                    title="حذف هذا الطفل"
+                  >
+                    <FaTimes />
+                  </button>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <Input 
+                    label={`اسم الطفل ${index + 1} *`} 
+                    icon={<FaChild />} 
+                    placeholder="الاسم الثلاثي..."
+                    value={child.name}
+                    onChange={(e) => {
+                      const updated = [...newChildren];
+                      updated[index].name = e.target.value;
+                      setNewChildren(updated);
+                    }}
+                  />
+                  <Input 
+                    label="العمر *" 
+                    type="number"
+                    placeholder="1 - 15"
+                    value={child.age}
+                    onChange={(e) => {
+                      const updated = [...newChildren];
+                      updated[index].age = e.target.value;
+                      setNewChildren(updated);
+                    }}
+                  />
+                  <div className="md:col-span-2">
+                    <label className="text-sm font-semibold text-[var(--text-primary)] block mb-1.5 mr-1 text-right">ملاحظات طبية أو إضافية</label>
+                    <textarea 
+                      className="w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-[var(--radius-input)] p-4 text-right min-h-[80px] outline-none focus:border-[var(--accent-primary)] transition-all"
+                      placeholder="حساسية، تعليمات خاصة..."
+                      value={child.notes}
+                      onChange={(e) => {
+                        const updated = [...newChildren];
+                        updated[index].notes = e.target.value;
+                        setNewChildren(updated);
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
       {/* Step 3: Session Configuration */}
-      {(selectedChild || isNewChild) && (
+      {(selectedChildren.length > 0 || isNewChild) && (
         <div className="bg-white p-8 rounded-[var(--radius-card)] shadow-[var(--shadow-card)] page-enter">
           <h2 className="text-xl font-bold font-display text-[var(--text-primary)] mb-8">إعدادات الجلسة</h2>
 
@@ -404,6 +480,14 @@ const CheckInPage: React.FC = () => {
                 placeholder="100"
               />
             )}
+            
+            <Input 
+              label="نسبة الخصم (%)" 
+              type="number"
+              value={sessionData.discountPercent}
+              onChange={(e) => setSessionData({ ...sessionData, discountPercent: e.target.value })}
+              placeholder="0"
+            />
             
             <Input 
               label="وقت الدخول" 

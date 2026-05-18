@@ -107,6 +107,18 @@ export const ThermalPrintArea: React.FC<ThermalPrintAreaProps> = ({
       <div className="border-t border-dashed border-black my-2" />
       
       <div className="space-y-1">
+        {order.discountPercent ? (
+          <>
+            <div className="flex justify-between text-[10px]">
+              <span>الإجمالي قبل الخصم:</span>
+              <span>{formatCurrency(order.items.reduce((sum: number, i: any) => sum + i.subtotal, 0))}</span>
+            </div>
+            <div className="flex justify-between text-[10px] text-rose-600">
+              <span>نسبة الخصم:</span>
+              <span>{order.discountPercent}%</span>
+            </div>
+          </>
+        ) : null}
         <div className="flex justify-between text-xs font-bold">
           <span>المبلغ المستحق:</span>
           <span>{formatCurrency(order.totalAmount)}</span>

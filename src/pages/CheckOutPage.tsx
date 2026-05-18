@@ -15,6 +15,7 @@ import { formatCurrency } from '../utils/formatCurrency';
 import { formatTime, formatDuration } from '../utils/formatDate';
 import { calculateSessionCost, calculateDurationInMinutes } from '../utils/calculateBill';
 import { normalizeArabic } from '../utils/normalizeArabic';
+import { Child } from '../types/child.types';
 
 const CheckOutPage: React.FC = () => {
   const { data, completeSession } = useAppContext();
@@ -47,8 +48,10 @@ const CheckOutPage: React.FC = () => {
     if (searchTerm.trim()) {
       const term = normalizeArabic(searchTerm);
       sess = sess.filter(s => {
-        const child = data.children.find(c => c.id === s.childId);
-        return child && (normalizeArabic(child.name).includes(term) || child.parentPhone.includes(term));
+        const sessionChildren = s.childIds 
+          ? data.children.filter(c => s.childIds.includes(c.id))
+          : [data.children.find(c => c.id === s.childId)].filter(Boolean) as Child[];
+        return sessionChildren.some(c => normalizeArabic(c.name).includes(term) || c.parentPhone.includes(term));
       });
     }
     
@@ -59,8 +62,11 @@ const CheckOutPage: React.FC = () => {
     return data.sessions.find(s => s.id === selectedSessionId) || null;
   }, [selectedSessionId, data.sessions]);
 
-  const child = useMemo(() => {
-    return selectedSession ? data.children.find(c => c.id === selectedSession.childId) : null;
+  const sessionChildren = useMemo(() => {
+    if (!selectedSession) return [];
+    return selectedSession.childIds 
+      ? data.children.filter(c => selectedSession.childIds.includes(c.id))
+      : [data.children.find(c => c.id === selectedSession.childId)].filter(Boolean) as Child[];
   }, [selectedSession, data.children]);
 
   const cafeteriaOrders = useMemo(() => {
@@ -142,8 +148,11 @@ const CheckOutPage: React.FC = () => {
           {activeSessions.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 page-enter">
               {activeSessions.map(session => {
-                const sessionChild = data.children.find(c => c.id === session.childId);
-                if (!sessionChild) return null;
+                const sessionChildren = session.childIds 
+                  ? data.children.filter(c => session.childIds.includes(c.id))
+                  : [data.children.find(c => c.id === session.childId)].filter(Boolean) as Child[];
+                if (sessionChildren.length === 0) return null;
+                const mainChild = sessionChildren[0];
                 
                 const duration = calculateDurationInMinutes(session.checkIn, new Date().toISOString());
                 const currentCost = calculateSessionCost({...session, checkOut: new Date().toISOString()});
@@ -158,10 +167,12 @@ const CheckOutPage: React.FC = () => {
                   >
                     <div className="flex items-center gap-4 mb-4">
                       <div className="w-14 h-14 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center text-2xl font-black">
-                        {sessionChild.name.charAt(0)}
+                        {mainChild.name.charAt(0)}
                       </div>
                       <div className="overflow-hidden">
-                        <h4 className="font-black text-lg truncate text-gray-800">{sessionChild.name}</h4>
+                        <h4 className="font-black text-lg truncate text-gray-800">
+                          {sessionChildren.map(c => c.name).join(', ')}
+                        </h4>
                         <div className="flex items-center gap-2">
                           <Badge variant={session.sessionType === 'hourly' ? 'blue' : 'purple'}>
                             {session.sessionType === 'hourly' ? 'بالساعة' : 'يوم مفتوح'}
@@ -206,17 +217,19 @@ const CheckOutPage: React.FC = () => {
       )}
 
       {/* Bill Breakdown Card */}
-      {selectedSession && child ? (
+      {selectedSession && sessionChildren.length > 0 ? (
         <div className="bg-white rounded-(--radius-card) shadow-(--shadow-card) overflow-hidden card-enter">
           <div className="bg-[linear-gradient(135deg,#F43F5E,#EF4444)] p-8 text-white">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-6">
                 <div className="w-20 h-20 bg-white/20 backdrop-blur-md rounded-3xl flex items-center justify-center text-4xl font-bold">
-                  {child.name.charAt(0)}
+                  {sessionChildren[0].name.charAt(0)}
                 </div>
                 <div>
-                  <h2 className="text-3xl font-bold font-display mb-1">{child.name}</h2>
-                  <p className="text-white/80 font-medium">رقم الهاتف: {child.parentPhone}</p>
+                  <h2 className="text-3xl font-bold font-display mb-1">
+                    {sessionChildren.map(c => c.name).join(', ')}
+                  </h2>
+                  <p className="text-white/80 font-medium">رقم الهاتف: {sessionChildren[0].parentPhone}</p>
                 </div>
               </div>
               <Button variant="ghost" className="text-white hover:bg-white/10" onClick={() => setSelectedSessionId(null)}>تغيير الاختيار</Button>
@@ -278,6 +291,12 @@ const CheckOutPage: React.FC = () => {
                  <span className="text-(--text-secondary)">تكلفة الجلسة:</span>
                  <span className="text-xl text-indigo-600">{formatCurrency(sessionCost)}</span>
                </div>
+               {selectedSession.discountPercent ? (
+                 <div className="flex justify-between items-center font-bold text-rose-600">
+                   <span className="text-(--text-secondary)">نسبة الخصم المطبقة:</span>
+                   <span>{selectedSession.discountPercent}%</span>
+                 </div>
+               ) : null}
                <div className="flex justify-between items-center font-bold">
                  <span className="text-(--text-secondary)">إجمالي الكافتيريا:</span>
                  <span className="text-xl text-emerald-600">{formatCurrency(cafeteriaTotal)}</span>
@@ -343,7 +362,10 @@ const CheckOutPage: React.FC = () => {
                     .sort((a, b) => new Date(b.checkIn).getTime() - new Date(a.checkIn).getTime())
                     .slice(0, 20)
                     .map(session => {
-                      const sessionChild = data.children.find(c => c.id === session.childId);
+                      const sessionChildren = session.childIds 
+                        ? data.children.filter(c => session.childIds.includes(c.id))
+                        : [data.children.find(c => c.id === session.childId)].filter(Boolean) as Child[];
+                      const childNames = sessionChildren.map(c => c.name).join(', ') || 'مجهول';
                       const cost = session.totalSessionCost || 0;
                       const sessionOrders = data.cafeteriaOrders.filter(o => o.sessionId === session.id);
                       const cafTotal = sessionOrders.reduce((s, o) => s + o.totalAmount, 0);
@@ -353,7 +375,7 @@ const CheckOutPage: React.FC = () => {
                         <React.Fragment key={session.id}>
                           <tr className="hover:bg-gray-50 transition-colors">
                             <td className="px-6 py-4 font-bold text-[var(--text-primary)] text-sm">
-                              {sessionChild?.name || 'مجهول'}
+                              {childNames}
                             </td>
                             <td className="px-6 py-4 text-xs font-bold text-gray-500">
                               {data.branches.find(b => b.id === session.branchId)?.name || '-'}
@@ -396,7 +418,7 @@ const CheckOutPage: React.FC = () => {
                                     </div>
                                     
                                     <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '10px' }}>
-                                      <div>الطفل: {sessionChild?.name}</div>
+                                      <div>الطفل: {childNames}</div>
                                       <div>الدخول: {formatTime(session.checkIn)}</div>
                                       <div>الخروج: {formatTime(session.checkOut || '')}</div>
                                       <div>المدة: {formatDuration(session.durationMinutes || 0)}</div>

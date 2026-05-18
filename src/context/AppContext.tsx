@@ -171,7 +171,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         branchId: sessionToUpdate.branchId,
         type: 'session_revenue',
         amount: totalCost,
-        description: `إيراد جلسة — ${data.children.find(c => c.id === sessionToUpdate.childId)?.name || 'غير معروف'} — ${data.branches.find(b => b.id === sessionToUpdate.branchId)?.name || ''} — مدة ${duration} دقيقة`,
+        description: `إيراد جلسة — ${
+          sessionToUpdate.childIds && sessionToUpdate.childIds.length > 0
+            ? sessionToUpdate.childIds.map(cid => prev.children?.find(c => c.id === cid)?.name || 'غير معروف').join('، ')
+            : (prev.children?.find(c => c.id === sessionToUpdate.childId)?.name || 'غير معروف')
+        } — ${prev.branches?.find(b => b.id === sessionToUpdate.branchId)?.name || ''} — مدة ${duration} دقيقة`,
         referenceId: id,
         referenceType: 'session',
         createdAt: now,

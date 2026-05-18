@@ -25,4 +25,5 @@ export interface CafeteriaOrder {
   createdAt: string;
   createdBy: string;
   shiftId?: string | null;
+  discountPercent?: number; // New: discount percentage
 }

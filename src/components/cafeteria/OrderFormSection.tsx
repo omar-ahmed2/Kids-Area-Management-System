@@ -16,6 +16,7 @@ interface OrderFormSectionProps {
     selectedChildId: string;
     items: { menuItemId: string, menuItemName: string, qty: number, unitPrice: number, subtotal: number }[];
     editingOrderId: string | null;
+    discountPercent: number;
   };
   setOrderForm: (val: any) => void;
   filteredChildren: Child[];
@@ -166,6 +167,19 @@ export const OrderFormSection: React.FC<OrderFormSectionProps> = ({
               </div>
             )}
 
+            {orderForm.orderType === 'cafe' && (
+              <div className="mt-4">
+                <Input 
+                  label="نسبة الخصم (%)" 
+                  type="number"
+                  value={orderForm.discountPercent || ''}
+                  onChange={(e) => setOrderForm({ ...orderForm, discountPercent: parseInt(e.target.value) || 0 })}
+                  placeholder="0"
+                  className="bg-white"
+                />
+              </div>
+            )}
+
             <div className="space-y-4">
               <h3 className="text-sm font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2">
                 <span className="w-6 h-6 rounded-full bg-indigo-50 flex items-center justify-center text-[10px]">2</span>
@@ -229,7 +243,9 @@ export const OrderFormSection: React.FC<OrderFormSectionProps> = ({
                  <div className="flex justify-between items-center bg-white p-4 rounded-2xl border border-indigo-100">
                    <span className="font-black text-gray-400 text-xs uppercase tracking-widest">المبلغ المستحق</span>
                    <span className="text-2xl font-black text-indigo-600 font-display">
-                     {formatCurrency(orderForm.items.reduce((sum, i) => sum + i.subtotal, 0))}
+                     {formatCurrency(orderForm.discountPercent 
+                          ? Math.ceil(orderForm.items.reduce((sum, i) => sum + i.subtotal, 0) * (1 - orderForm.discountPercent / 100))
+                          : orderForm.items.reduce((sum, i) => sum + i.subtotal, 0))}
                    </span>
                  </div>
                   <Button 

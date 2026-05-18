@@ -3,7 +3,9 @@ export type SessionStatus = 'active' | 'completed' | 'overtime';
 
 export interface Session {
   id: string;
-  childId: string;
+  childId?: string; // Kept for backwards compatibility
+  childIds: string[]; // New: support multiple children
+  parentPhone?: string; // New: identify parent
   branchId: string;
   sessionType: SessionType;
   pricePerHour: number;        // Set manually at check-in for hourly sessions
@@ -16,4 +18,5 @@ export interface Session {
   notes: string;
   createdBy: string;
   shiftId?: string | null;
+  discountPercent?: number; // New: discount percentage
 }
