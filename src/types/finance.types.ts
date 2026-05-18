@@ -13,4 +13,5 @@ export interface FinanceEntry {
   referenceType: 'session' | 'cafeteria' | null;
   createdAt: string;
   createdBy: string;
+  shiftId?: string | null;
 }

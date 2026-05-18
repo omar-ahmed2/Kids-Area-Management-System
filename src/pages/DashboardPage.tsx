@@ -20,7 +20,15 @@ const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
 
   const isSuperAdmin = currentUser?.role === 'super_admin';
+  const isEmployee = currentUser?.role === 'employee';
   const today = useMemo(() => new Date().toISOString().split('T')[0], []);
+
+  const activeShift = useMemo(() => {
+    if (!currentUser || isSuperAdmin) return null;
+    return data.shifts?.find(
+      s => s.status === 'active' && s.branchId === currentUser.branchId && s.userId === currentUser.id
+    ) || null;
+  }, [data.shifts, currentUser, isSuperAdmin]);
 
   // Memoize Stats Calculations
   const stats = useMemo(() => {
@@ -33,6 +41,23 @@ const DashboardPage: React.FC = () => {
         .reduce((sum, e) => sum + e.amount, 0);
       
       return { activeBranches, totalChildren, activeSessions, todayRevenue };
+    } else if (isEmployee) {
+      const shiftSessions = data.sessions.filter(s => s.shiftId === activeShift?.id);
+      const shiftActiveSessions = shiftSessions.filter(s => s.status === 'active').length;
+      const shiftTodaySessions = shiftSessions.length;
+      const shiftTodayRevenue = data.financeEntries
+        .filter(e => e.shiftId === activeShift?.id && e.type !== 'company_expense')
+        .reduce((sum, e) => sum + e.amount, 0);
+      const shiftCafeteriaRevenue = data.financeEntries
+        .filter(e => e.shiftId === activeShift?.id && e.type === 'cafeteria_revenue')
+        .reduce((sum, e) => sum + e.amount, 0);
+        
+      return { 
+        branchActiveSessions: shiftActiveSessions, 
+        branchTodaySessions: shiftTodaySessions, 
+        branchTodayRevenue: shiftTodayRevenue, 
+        branchCafeteriaRevenue: shiftCafeteriaRevenue 
+      };
     } else {
       const branchSessions = data.sessions.filter(s => s.branchId === currentUser?.branchId);
       const branchActiveSessions = branchSessions.filter(s => s.status === 'active').length;
@@ -46,11 +71,23 @@ const DashboardPage: React.FC = () => {
         
       return { branchActiveSessions, branchTodaySessions, branchTodayRevenue, branchCafeteriaRevenue };
     }
-  }, [isSuperAdmin, data, currentUser?.branchId, today]);
+  }, [isSuperAdmin, isEmployee, data, currentUser?.branchId, today, activeShift]);
 
-  const recentSessions = useMemo(() => [...data.sessions]
-    .sort((a, b) => new Date(b.checkIn).getTime() - new Date(a.checkIn).getTime())
-    .slice(0, 10), [data.sessions]);
+  const recentSessions = useMemo(() => {
+    let sessions = [...data.sessions];
+    
+    if (isSuperAdmin) {
+      // Super admin sees all
+    } else if (isEmployee) {
+      sessions = sessions.filter(s => s.shiftId === activeShift?.id);
+    } else {
+      sessions = sessions.filter(s => s.branchId === currentUser?.branchId);
+    }
+
+    return sessions
+      .sort((a, b) => new Date(b.checkIn).getTime() - new Date(a.checkIn).getTime())
+      .slice(0, 10);
+  }, [data.sessions, isSuperAdmin, isEmployee, activeShift, currentUser?.branchId]);
 
   // Memoize Chart Data
   const chartData = useMemo(() => {

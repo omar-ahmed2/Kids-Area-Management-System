@@ -18,6 +18,7 @@ const FinancePage = React.lazy(() => import('../pages/FinancePage'));
 const ReportsPage = React.lazy(() => import('../pages/ReportsPage'));
 const UsersPage = React.lazy(() => import('../pages/UsersPage'));
 const SettingsPage = React.lazy(() => import('../pages/SettingsPage'));
+const ShiftsPage = React.lazy(() => import('../pages/ShiftsPage'));
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; allowedRoles?: string[] }> = ({ children, allowedRoles }) => {
   const { currentUser } = useAuth();
@@ -53,6 +54,7 @@ export const AppRouter: React.FC = () => {
             <Route path="/finance" element={<FinancePage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/users" element={<ProtectedRoute allowedRoles={['super_admin']}><UsersPage /></ProtectedRoute>} />
+            <Route path="/shifts" element={<ProtectedRoute allowedRoles={['super_admin', 'branch_admin']}><ShiftsPage /></ProtectedRoute>} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
           </Route>

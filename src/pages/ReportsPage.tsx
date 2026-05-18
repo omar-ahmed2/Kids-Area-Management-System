@@ -19,8 +19,9 @@ const ReportsPage: FC = () => {
   const { currentUser } = useAuth();
   const reportRef = useRef<HTMLDivElement>(null);
 
+  const isSuperAdmin = currentUser?.role === 'super_admin';
   const [dateFilter, setDateFilter] = useState<'today' | 'week' | 'month'>('week');
-  const [branchFilter, setBranchFilter] = useState(currentUser?.role === 'super_admin' ? 'all' : currentUser?.branchId || '');
+  const [branchFilter, setBranchFilter] = useState(isSuperAdmin ? 'all' : currentUser?.branchId || '');
 
   const filteredData = useMemo(() => {
      if (!data) return { sessions: [], finance: [], cafeteriaOrders: [] };
@@ -57,13 +58,41 @@ const ReportsPage: FC = () => {
 
   const stats = useMemo(() => {
      const totalSessions = filteredData.sessions.length;
-     const totalRevenue = filteredData.finance.filter(e => e.type !== 'company_expense').reduce((s, e) => s + e.amount, 0);
-     const cafeteriaRev = filteredData.cafeteriaOrders.reduce((s, o) => s + o.totalAmount, 0);
+     
+     // Separate Children Play area sessions revenue
+     const childrenRevenue = filteredData.finance
+        .filter(e => e.type === 'session_revenue')
+        .reduce((s, e) => s + e.amount, 0);
+        
+     // Separate Cafeteria orders revenue
+     const cafeteriaRevenue = filteredData.finance
+        .filter(e => e.type === 'cafeteria_revenue')
+        .reduce((s, e) => s + e.amount, 0);
+
+     // Combined revenue (Play area + Cafeteria)
+     const combinedRevenue = childrenRevenue + cafeteriaRevenue;
+
+     // Total Expenses
+     const totalExpenses = filteredData.finance
+        .filter(e => e.type === 'company_expense')
+        .reduce((s, e) => s + Math.abs(e.amount), 0);
+
+     // Net profit
+     const netProfit = combinedRevenue - totalExpenses;
+
      const avgDuration = totalSessions > 0 
         ? Math.round(filteredData.sessions.reduce((s, e) => s + (e.durationMinutes || 0), 0) / totalSessions)
         : 0;
      
-     return { totalSessions, totalRevenue, cafeteriaRev, avgDuration };
+     return { 
+       totalSessions, 
+       childrenRevenue, 
+       cafeteriaRevenue, 
+       combinedRevenue, 
+       totalExpenses,
+       netProfit, 
+       avgDuration 
+     };
   }, [filteredData]);
 
   const branchOptions = useMemo(() => {
@@ -90,17 +119,33 @@ const ReportsPage: FC = () => {
     
     // Summary Card
     doc.setDrawColor(229, 231, 235);
-    doc.roundedRect(10, 30, pageWidth - 20, 25, 3, 3);
+    doc.roundedRect(10, 30, pageWidth - 20, 35, 3, 3);
     doc.setFontSize(10);
     doc.setTextColor(0);
-    doc.text("إجمالي الجلسات:", pageWidth - 15, 40, { align: 'right' });
+    
+    doc.text("إجمالي الجلسات:", pageWidth - 15, 38, { align: 'right' });
     doc.setFont("helvetica", "bold");
-    doc.text(`${stats.totalSessions}`, pageWidth - 45, 40, { align: 'right' });
+    doc.text(`${stats.totalSessions}`, pageWidth - 45, 38, { align: 'right' });
     
     doc.setFont("helvetica", "normal");
-    doc.text("إجمالي الإيراد:", pageWidth - 70, 40, { align: 'right' });
+    doc.text("إيرادات الألعاب:", pageWidth - 75, 38, { align: 'right' });
     doc.setFont("helvetica", "bold");
-    doc.text(`${formatCurrency(stats.totalRevenue)}`, pageWidth - 100, 40, { align: 'right' });
+    doc.text(`${formatCurrency(stats.childrenRevenue)}`, pageWidth - 105, 38, { align: 'right' });
+    
+    doc.setFont("helvetica", "normal");
+    doc.text("إيرادات الكافتيريا:", pageWidth - 15, 48, { align: 'right' });
+    doc.setFont("helvetica", "bold");
+    doc.text(`${formatCurrency(stats.cafeteriaRevenue)}`, pageWidth - 45, 48, { align: 'right' });
+    
+    doc.setFont("helvetica", "normal");
+    doc.text("الإيراد المدمج:", pageWidth - 75, 48, { align: 'right' });
+    doc.setFont("helvetica", "bold");
+    doc.text(`${formatCurrency(stats.combinedRevenue)}`, pageWidth - 105, 48, { align: 'right' });
+
+    doc.setFont("helvetica", "normal");
+    doc.text("صافي الدخل:", pageWidth - 15, 58, { align: 'right' });
+    doc.setFont("helvetica", "bold");
+    doc.text(`${formatCurrency(stats.netProfit)}`, pageWidth - 45, 58, { align: 'right' });
     
     // Sessions Title
     doc.setFont("helvetica", "bold");
@@ -166,12 +211,74 @@ const ReportsPage: FC = () => {
       </div>
 
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard title="إجمالي الجلسات" value={stats.totalSessions} description="عدد الأطفال الذين زاروا المكان" icon={<FaBolt />} variant="indigo" />
-        <StatCard title="إجمالي الإيراد" value={formatCurrency(stats.totalRevenue)} description="صافي الدخل من جميع المصادر" icon={<FaMoneyBillWave />} variant="green" />
-        <StatCard title="متوسط مدة الجلسة" value={formatDuration(stats.avgDuration)} description="معدل وقت بقاء الطفل" icon={<FaClock />} variant="orange" />
-        <StatCard title="إيرادات الكافتيريا" value={formatCurrency(stats.cafeteriaRev)} description="مبيعات البوفيه والطلبات" icon={<FaCoffee />} variant="pink" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <StatCard title="عدد جلسات اللعب" value={stats.totalSessions} description="عدد زيارات الأطفال" icon={<FaBolt />} variant="indigo" />
+        <StatCard title="إيرادات منطقة الألعاب" value={formatCurrency(stats.childrenRevenue)} description="إجمالي إيرادات اللعب" icon={<FaMoneyBillWave />} variant="purple" />
+        <StatCard title="إيرادات الكافتيريا" value={formatCurrency(stats.cafeteriaRevenue)} description="إجمالي مبيعات البوفيه" icon={<FaCoffee />} variant="pink" />
+        <StatCard title="الإيراد المدمج (الكلي)" value={formatCurrency(stats.combinedRevenue)} description="مجموع الألعاب والكافتيريا" icon={<FaMoneyBillWave />} variant="teal" />
+        <StatCard title="صافي الأرباح" value={formatCurrency(stats.netProfit)} description="الإجمالي مخصوماً منه المصروفات" icon={<FaMoneyBillWave />} variant="green" />
       </div>
+
+      {/* Side-by-Side Branch Comparison when "all" is selected */}
+      {isSuperAdmin && branchFilter === 'all' && data.branches.length > 0 && (
+        <div className="bg-white rounded-[var(--radius-card)] shadow-[var(--shadow-card)] p-6 md:p-8 card-enter space-y-6 border border-slate-100 text-right" dir="rtl">
+          <div className="flex justify-between items-center border-b border-slate-100 pb-4">
+             <h3 className="text-xl font-black font-display text-slate-800">مقارنة أداء الفروع تفصيلياً (كل فرع لوحده)</h3>
+             <Badge variant="indigo">جميع الفروع</Badge>
+          </div>
+          <div className="overflow-x-auto">
+             <table className="w-full text-right border-collapse">
+                <thead>
+                   <tr className="bg-slate-50 border-b border-slate-100">
+                      <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase">اسم الفرع</th>
+                      <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase">جلسات اللعب</th>
+                      <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase">إيرادات الألعاب</th>
+                      <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase">إيرادات الكافتيريا</th>
+                      <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase">المصروفات النثرية</th>
+                      <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase">الإيراد المدمج</th>
+                      <th className="px-6 py-4 text-xs font-black text-slate-500 uppercase">صافي الدخل</th>
+                   </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                   {data.branches.map(branch => {
+                      const branchSessions = (data.sessions || []).filter(s => s.branchId === branch.id && s.status === 'completed');
+                      const branchFinance = (data.financeEntries || []).filter(f => f.branchId === branch.id);
+                      
+                      const now = new Date();
+                      let startOfPeriod = new Date();
+                      if (dateFilter === 'today') startOfPeriod.setHours(0,0,0,0);
+                      else if (dateFilter === 'week') startOfPeriod.setDate(now.getDate() - 7);
+                      else if (dateFilter === 'month') startOfPeriod.setMonth(now.getMonth() - 1);
+
+                      const periodSessions = branchSessions.filter(s => s.checkIn && new Date(s.checkIn) >= startOfPeriod);
+                      const periodFinance = branchFinance.filter(f => f.createdAt && new Date(f.createdAt) >= startOfPeriod);
+
+                      const cRev = periodFinance.filter(f => f.type === 'session_revenue').reduce((s, e) => s + e.amount, 0);
+                      const cafRev = periodFinance.filter(f => f.type === 'cafeteria_revenue').reduce((s, e) => s + e.amount, 0);
+                      const exp = periodFinance.filter(f => f.type === 'company_expense').reduce((s, e) => s + Math.abs(e.amount), 0);
+                      
+                      const comb = cRev + cafRev;
+                      const net = comb - exp;
+
+                      return (
+                        <tr key={branch.id} className="hover:bg-slate-50/50 transition-colors">
+                           <td className="px-6 py-4 font-black text-slate-800 text-sm">{branch.name}</td>
+                           <td className="px-6 py-4 font-bold text-slate-600 text-xs">{periodSessions.length} جلسة</td>
+                           <td className="px-6 py-4 font-bold text-indigo-600 text-xs">+{formatCurrency(cRev)}</td>
+                           <td className="px-6 py-4 font-bold text-pink-600 text-xs">+{formatCurrency(cafRev)}</td>
+                           <td className="px-6 py-4 font-bold text-rose-600 text-xs">-{formatCurrency(exp)}</td>
+                           <td className="px-6 py-4 font-extrabold text-teal-600 text-sm">+{formatCurrency(comb)}</td>
+                           <td className={`px-6 py-4 font-black text-sm ${net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                             {formatCurrency(net)}
+                           </td>
+                        </tr>
+                      );
+                   })}
+                </tbody>
+             </table>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Sessions Section */}
@@ -212,8 +319,8 @@ const ReportsPage: FC = () => {
           <div className="p-6 md:p-8 border-b border-[var(--border-light)] flex justify-between items-center">
              <h3 className="text-xl font-bold font-display text-[var(--text-primary)]">طلبات الكافتيريا</h3>
              <div className="flex gap-2">
-               <Badge variant="blue">{filteredData.finance.filter(e => e.type === 'cafeteria_revenue').length} طلب</Badge>
-               <Badge variant="green">{formatCurrency(stats.cafeteriaRev)}</Badge>
+               <Badge variant="blue">{filteredData.cafeteriaOrders.length} طلب</Badge>
+               <Badge variant="green">{formatCurrency(stats.cafeteriaRevenue)}</Badge>
              </div>
           </div>
           <div className="overflow-x-auto">
@@ -221,16 +328,24 @@ const ReportsPage: FC = () => {
               <thead>
                 <tr className="bg-[var(--bg-tertiary)] bg-opacity-30">
                   <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الطفل</th>
+                  <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">العميل</th>
                   <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الفرع</th>
                   <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الطلب</th>
                   <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الإجمالي</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-light)]">
-                {data.cafeteriaOrders.slice(0, 8).map(order => (
+                {filteredData.cafeteriaOrders.slice(0, 8).map(order => (
                   <tr key={order.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 font-bold text-[var(--text-primary)] text-sm">
-                      {(data?.children || []).find(c => c.id === order.childId)?.name || '-'}
+                      {order.childId 
+                        ? ((data?.children || []).find(c => c.id === order.childId)?.name || 'مجهول')
+                        : '-'}
+                    </td>
+                    <td className="px-6 py-4 font-bold text-[var(--text-primary)] text-sm">
+                      {!order.childId 
+                        ? (order.customerName || 'زبون خارجي')
+                        : '-'}
                     </td>
                     <td className="px-6 py-4 text-xs font-bold text-gray-500">
                       {(data?.branches || []).find(b => b.id === order.branchId)?.name || '-'}

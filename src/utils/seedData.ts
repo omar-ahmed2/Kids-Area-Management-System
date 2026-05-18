@@ -19,4 +19,6 @@ export const INITIAL_DATA: AppData = {
   cafeteriaMenuItems: [],
   cafeteriaOrders: [],
   financeEntries: [],
+  shiftConfigs: [],
+  shifts: []
 };

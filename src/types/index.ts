@@ -4,6 +4,7 @@ import { Child } from './child.types';
 import { Session } from './session.types';
 import { MenuItem, CafeteriaOrder } from './cafeteria.types';
 import { FinanceEntry } from './finance.types';
+import { ShiftConfig, ShiftLog } from './shift.types';
 
 export interface AppData {
   users: User[];
@@ -13,4 +14,6 @@ export interface AppData {
   cafeteriaMenuItems: MenuItem[];
   cafeteriaOrders: CafeteriaOrder[];
   financeEntries: FinanceEntry[];
+  shiftConfigs: ShiftConfig[];
+  shifts: ShiftLog[];
 }

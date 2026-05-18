@@ -9,7 +9,9 @@ export interface MenuItem {
 
 export interface CafeteriaOrder {
   id: string;
-  childId: string;
+  childId: string | null;
+  customerName?: string;
+  status?: 'pending' | 'completed';
   branchId: string;
   sessionId: string | null;
   items: {
@@ -22,4 +24,5 @@ export interface CafeteriaOrder {
   totalAmount: number;
   createdAt: string;
   createdBy: string;
+  shiftId?: string | null;
 }

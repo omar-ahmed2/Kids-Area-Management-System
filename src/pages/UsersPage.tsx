@@ -27,6 +27,7 @@ const UsersPage: React.FC = () => {
   });
 
   const roleOptions = [
+    { value: 'employee', label: 'موظف ', icon: <FaUser /> },
     { value: 'branch_admin', label: 'مدير فرع', icon: <FaUser /> },
     { value: 'super_admin', label: 'سوبر أدمن', icon: <FaShieldAlt /> }
   ];
@@ -233,8 +234,8 @@ const UsersPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 text-sm font-bold text-[var(--text-secondary)]">{user.email}</td>
                   <td className="px-6 py-4 text-xs">
-                    <Badge variant={user.role === 'super_admin' ? 'indigo' : 'purple'}>
-                      {user.role === 'super_admin' ? 'سوبر أدمن' : 'مدير فرع'}
+                    <Badge variant={user.role === 'super_admin' ? 'indigo' : user.role === 'branch_admin' ? 'purple' : 'teal'}>
+                      {user.role === 'super_admin' ? 'سوبر أدمن' : user.role === 'branch_admin' ? 'مدير فرع' : 'موظف استقبال'}
                     </Badge>
                   </td>
                   <td className="px-6 py-4 text-sm font-bold text-[var(--text-secondary)]">

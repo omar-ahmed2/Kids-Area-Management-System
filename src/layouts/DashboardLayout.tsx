@@ -2,11 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { useAuth } from '../context/AuthContext';
+import { useAppContext } from '../context/AppContext';
+import { OpenShiftScreen } from '../components/shifts/OpenShiftScreen';
 
 export const DashboardLayout: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const location = useLocation();
+
+  const { currentUser } = useAuth();
+  const { data } = useAppContext();
 
   useEffect(() => {
     const checkMobile = () => {
@@ -44,9 +50,18 @@ export const DashboardLayout: React.FC = () => {
     return titles[pathname] || 'لوحة التحكم';
   };
 
+  // Check if non-super_admin has an active shift
+  const activeShift = currentUser && currentUser.role !== 'super_admin'
+    ? data.shifts?.find(s => s.status === 'active' && s.userId === currentUser.id && s.branchId === currentUser.branchId)
+    : null;
+
+  const showShiftPrompt = currentUser && currentUser.role === 'employee' && !activeShift;
+
   return (
     <div className="min-h-screen bg-[var(--bg-primary)]">
-      
+      {/* Shift constraint: Force opening a shift before doing any operations */}
+      {showShiftPrompt && <OpenShiftScreen />}
+
       <Sidebar 
         isOpen={isSidebarOpen} 
         setIsOpen={setIsSidebarOpen} 

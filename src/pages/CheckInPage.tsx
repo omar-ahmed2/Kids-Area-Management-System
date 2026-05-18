@@ -107,6 +107,17 @@ const CheckInPage: React.FC = () => {
       return;
     }
 
+    // Retrieve active shift for non-super-admins
+    const isSuperAdmin = currentUser && currentUser.role === 'super_admin';
+    const activeShift = currentUser && !isSuperAdmin
+      ? data.shifts?.find(s => s.status === 'active' && s.userId === currentUser.id && s.branchId === currentUser.branchId)
+      : null;
+
+    if (!isSuperAdmin && !activeShift) {
+      toast.error('لا يمكن بدء جلسة جديدة بدون وجود شيفت نشطة. يرجى بدء شيفت أولاً.');
+      return;
+    }
+
     addSession({
       childId: childToUse.id,
       branchId: selectedBranchId,
@@ -115,7 +126,8 @@ const CheckInPage: React.FC = () => {
       fixedPrice: sessionData.sessionType === 'open' ? parseInt(sessionData.fixedPrice) : null,
       notes: sessionData.notes,
       createdBy: currentUser.id,
-      checkIn: new Date().toISOString()
+      checkIn: new Date().toISOString(),
+      shiftId: activeShift ? activeShift.id : null
     });
 
     toast.success('تم بدء الجلسة بنجاح');

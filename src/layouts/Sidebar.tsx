@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   FaTachometerAlt, FaSignInAlt, FaBolt, FaSignOutAlt, 
   FaChild, FaCodeBranch, FaCoffee, FaMoneyBillWave, 
-  FaChartBar, FaUsers, FaCog, FaChevronRight, FaChevronLeft
+  FaChartBar, FaUsers, FaCog, FaChevronRight, FaChevronLeft, FaHistory
 } from 'react-icons/fa';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -24,14 +24,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen, isMobile })
   };
 
   const links = [
-    { icon: <FaTachometerAlt />, label: 'لوحة التحكم', path: '/dashboard', roles: ['super_admin', 'branch_admin'] },
-    { icon: <FaSignInAlt />, label: 'تسجيل دخول طفل', path: '/check-in', roles: ['super_admin', 'branch_admin'] },
-    { icon: <FaBolt />, label: 'الجلسات النشطة', path: '/active-sessions', roles: ['super_admin', 'branch_admin'] },
-    { icon: <FaSignOutAlt />, label: 'تسجيل خروج', path: '/check-out', roles: ['super_admin', 'branch_admin'] },
-    { icon: <FaChild />, label: 'الأطفال', path: '/children', roles: ['super_admin', 'branch_admin'] },
+    { icon: <FaTachometerAlt />, label: 'لوحة التحكم', path: '/dashboard', roles: ['super_admin', 'branch_admin', 'employee'] },
+    { icon: <FaSignInAlt />, label: 'تسجيل دخول طفل', path: '/check-in', roles: ['super_admin', 'branch_admin', 'employee'] },
+    { icon: <FaBolt />, label: 'الجلسات النشطة', path: '/active-sessions', roles: ['super_admin', 'branch_admin', 'employee'] },
+    { icon: <FaSignOutAlt />, label: 'تسجيل خروج', path: '/check-out', roles: ['super_admin', 'branch_admin', 'employee'] },
+    { icon: <FaChild />, label: 'الأطفال', path: '/children', roles: ['super_admin', 'branch_admin', 'employee'] },
     { icon: <FaCodeBranch />, label: 'الفروع', path: '/branches', roles: ['super_admin'] },
-    { icon: <FaCoffee />, label: 'الكافتيريا', path: '/cafeteria', roles: ['super_admin', 'branch_admin'] },
-    { icon: <FaMoneyBillWave />, label: 'المالية', path: '/finance', roles: ['super_admin', 'branch_admin'] },
+    { icon: <FaCoffee />, label: 'الكافتيريا', path: '/cafeteria', roles: ['super_admin', 'branch_admin', 'employee'] },
+    { icon: <FaMoneyBillWave />, label: 'المالية', path: '/finance', roles: ['super_admin', 'branch_admin', 'employee'] },
+    { icon: <FaHistory />, label: 'إدارة الشيفتات', path: '/shifts', roles: ['super_admin', 'branch_admin'] },
     { icon: <FaChartBar />, label: 'التقارير', path: '/reports', roles: ['super_admin', 'branch_admin'] },
     { icon: <FaUsers />, label: 'المستخدمين', path: '/users', roles: ['super_admin'] },
     { icon: <FaCog />, label: 'الإعدادات', path: '/settings', roles: ['super_admin', 'branch_admin'] },
@@ -113,8 +114,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen, isMobile })
               {(isOpen || isMobile) && (
                 <div className="flex-grow min-w-0">
                   <p className="font-bold text-sm text-[var(--text-primary)] truncate">{currentUser?.name}</p>
-                  <Badge variant={currentUser?.role === 'super_admin' ? 'indigo' : 'purple'}>
-                    {currentUser?.role === 'super_admin' ? 'سوبر أدمن' : 'مدير فرع'}
+                  <Badge variant={currentUser?.role === 'super_admin' ? 'indigo' : currentUser?.role === 'branch_admin' ? 'purple' : 'teal'}>
+                    {currentUser?.role === 'super_admin' 
+                      ? 'سوبر أدمن' 
+                      : currentUser?.role === 'branch_admin' 
+                        ? 'مدير فرع' 
+                        : 'موظف استقبال'}
                   </Badge>
                 </div>
               )}

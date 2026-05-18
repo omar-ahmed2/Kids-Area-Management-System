@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useAppContext } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { Input } from '../components/ui/Input';
@@ -8,7 +9,7 @@ import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { 
   FaSearch, FaSignOutAlt, FaUser, FaClock, 
-  FaMoneyBillWave, FaCoffee, FaExclamationTriangle, FaCheckCircle
+  FaMoneyBillWave, FaCoffee, FaExclamationTriangle, FaCheckCircle, FaPrint
 } from 'react-icons/fa';
 import { formatCurrency } from '../utils/formatCurrency';
 import { formatTime, formatDuration } from '../utils/formatDate';
@@ -24,6 +25,8 @@ const CheckOutPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
+  const [printingSession, setPrintingSession] = useState<any>(null);
 
   // Auto-select session from URL if present
   useEffect(() => {
@@ -77,22 +80,55 @@ const CheckOutPage: React.FC = () => {
 
   const handleConfirmCheckOut = () => {
     if (selectedSessionId) {
-      completeSession(selectedSessionId);
+      const isSuperAdmin = currentUser && currentUser.role === 'super_admin';
+      const activeShift = currentUser && !isSuperAdmin
+        ? data.shifts?.find(s => s.status === 'active' && s.userId === currentUser.id && s.branchId === currentUser.branchId)
+        : null;
+
+      if (!isSuperAdmin && !activeShift) {
+        toast.error('لا يمكن إنهاء مغادرة أو تحصيل مبالغ بدون وجود شيفت نشطة مفتوحة حالياً.');
+        return;
+      }
+
+      const sessionToPrint = data.sessions.find(s => s.id === selectedSessionId);
+
+      completeSession(selectedSessionId, activeShift ? activeShift.id : null);
       setIsConfirmModalOpen(false);
       setSelectedSessionId(null);
-      navigate('/dashboard');
+      
+      if (sessionToPrint) {
+        setPrintingSession(sessionToPrint);
+      }
+      setActiveTab('history');
+      toast.success('تم إنهاء الجلسة وتحصيل الحساب بنجاح');
     }
   };
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
+      {/* Tabs */}
+      <div className="flex bg-gray-100 p-1 rounded-2xl w-full max-w-md mx-auto">
+        <button 
+          onClick={() => setActiveTab('active')} 
+          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-black transition-all ${activeTab === 'active' ? 'bg-white text-rose-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+        >
+          <FaUser size={14} /> الأطفال المتواجدون
+        </button>
+        <button 
+          onClick={() => setActiveTab('history')} 
+          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-black transition-all ${activeTab === 'history' ? 'bg-white text-rose-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+        >
+          <FaClock size={14} /> سجل الجلسات
+        </button>
+      </div>
+
       {/* List of Active Sessions (Children currently in) */}
-      {!selectedSession && (
+      {!selectedSession && activeTab === 'active' && (
         <div className="space-y-6">
-          <div className="bg-white p-6 rounded-[var(--radius-card)] shadow-[var(--shadow-card)] page-enter">
+          <div className="bg-white p-6 rounded-(--radius-card) shadow-(--shadow-card) page-enter">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-               <h2 className="text-xl font-black font-display text-[var(--text-primary)]">الأطفال المتواجدون حالياً</h2>
-               <div className="relative flex-grow max-w-md">
+               <h2 className="text-xl font-black font-display text-(--text-primary)">الأطفال المتواجدون حالياً</h2>
+               <div className="relative grow max-w-md">
                  <Input 
                    placeholder="ابحث باسم الطفل أو رقم الهاتف..."
                    value={searchTerm}
@@ -158,7 +194,7 @@ const CheckOutPage: React.FC = () => {
               })}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-[var(--radius-card)] shadow-[var(--shadow-card)] page-enter border-2 border-dashed border-gray-100">
+            <div className="flex flex-col items-center justify-center py-20 bg-white rounded-(--radius-card) shadow-(--shadow-card) page-enter border-2 border-dashed border-gray-100">
               <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-6 text-gray-200">
                  <FaUser size={32} />
               </div>
@@ -171,7 +207,7 @@ const CheckOutPage: React.FC = () => {
 
       {/* Bill Breakdown Card */}
       {selectedSession && child ? (
-        <div className="bg-white rounded-[var(--radius-card)] shadow-[var(--shadow-card)] overflow-hidden card-enter">
+        <div className="bg-white rounded-(--radius-card) shadow-(--shadow-card) overflow-hidden card-enter">
           <div className="bg-[linear-gradient(135deg,#F43F5E,#EF4444)] p-8 text-white">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-6">
@@ -191,22 +227,22 @@ const CheckOutPage: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {/* Session Details */}
               <div className="space-y-4">
-                <h3 className="text-lg font-bold text-[var(--text-primary)] border-b pb-2 flex items-center gap-2">
+                <h3 className="text-lg font-bold text-(--text-primary) border-b pb-2 flex items-center gap-2">
                   <span className="text-indigo-500"><FaClock /></span> تفاصيل الجلسة
                 </h3>
                 <div className="space-y-3">
                   <div className="flex justify-between font-medium">
-                    <span className="text-[var(--text-secondary)]">نوع الجلسة:</span>
+                    <span className="text-(--text-secondary)">نوع الجلسة:</span>
                     <Badge variant={selectedSession.sessionType === 'hourly' ? 'blue' : 'purple'}>
                       {selectedSession.sessionType === 'hourly' ? 'بالساعة' : 'يوم مفتوح'}
                     </Badge>
                   </div>
                   <div className="flex justify-between font-medium">
-                    <span className="text-[var(--text-secondary)]">وقت الدخول:</span>
+                    <span className="text-(--text-secondary)">وقت الدخول:</span>
                     <span dir="ltr">{formatTime(selectedSession.checkIn)}</span>
                   </div>
                   <div className="flex justify-between font-medium">
-                    <span className="text-[var(--text-secondary)]">مدة التواجد:</span>
+                    <span className="text-(--text-secondary)">مدة التواجد:</span>
                     <span>{formatDuration(calculateDurationInMinutes(selectedSession.checkIn, new Date().toISOString()))}</span>
                   </div>
                 </div>
@@ -214,7 +250,7 @@ const CheckOutPage: React.FC = () => {
 
               {/* Cafeteria Details */}
               <div className="space-y-4">
-                <h3 className="text-lg font-bold text-[var(--text-primary)] border-b pb-2 flex items-center gap-2">
+                <h3 className="text-lg font-bold text-(--text-primary) border-b pb-2 flex items-center gap-2">
                   <span className="text-emerald-500"><FaCoffee /></span> الكافتيريا
                 </h3>
                 {cafeteriaOrders.length > 0 ? (
@@ -222,7 +258,7 @@ const CheckOutPage: React.FC = () => {
                     {cafeteriaOrders.map(order => (
                       <div key={order.id} className="text-sm">
                         {order.items.map((item, i) => (
-                          <div key={i} className="flex justify-between text-[var(--text-secondary)] py-1">
+                          <div key={i} className="flex justify-between text-(--text-secondary) py-1">
                             <span>{item.qty} × {item.menuItemName}</span>
                             <span>{formatCurrency(item.subtotal)}</span>
                           </div>
@@ -231,24 +267,24 @@ const CheckOutPage: React.FC = () => {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-[var(--text-muted)] font-medium py-4 text-center">لا توجد طلبات كافتيريا لهذه الجلسة</p>
+                  <p className="text-sm text-(--text-muted) font-medium py-4 text-center">لا توجد طلبات كافتيريا لهذه الجلسة</p>
                 )}
               </div>
             </div>
 
             {/* Total Billing */}
-            <div className="bg-[var(--bg-tertiary)] p-6 rounded-2xl space-y-4 border border-indigo-100">
+            <div className="bg-(--bg-tertiary) p-6 rounded-2xl space-y-4 border border-indigo-100">
                <div className="flex justify-between items-center font-bold">
-                 <span className="text-[var(--text-secondary)]">تكلفة الجلسة:</span>
+                 <span className="text-(--text-secondary)">تكلفة الجلسة:</span>
                  <span className="text-xl text-indigo-600">{formatCurrency(sessionCost)}</span>
                </div>
                <div className="flex justify-between items-center font-bold">
-                 <span className="text-[var(--text-secondary)]">إجمالي الكافتيريا:</span>
+                 <span className="text-(--text-secondary)">إجمالي الكافتيريا:</span>
                  <span className="text-xl text-emerald-600">{formatCurrency(cafeteriaTotal)}</span>
                </div>
                <div className="pt-4 border-t border-indigo-200 flex justify-between items-center font-extrabold">
-                 <span className="text-2xl text-[var(--text-primary)] font-display">الإجمالي الكلي:</span>
-                 <span className="text-4xl text-[var(--accent-primary)] font-display tracking-tight">{formatCurrency(grandTotal)}</span>
+                 <span className="text-2xl text-(--text-primary) font-display">الإجمالي الكلي:</span>
+                 <span className="text-4xl text-(--accent-primary) font-display tracking-tight">{formatCurrency(grandTotal)}</span>
                </div>
             </div>
 
@@ -274,15 +310,137 @@ const CheckOutPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-32 bg-white rounded-[var(--radius-card)] shadow-[var(--shadow-card)] page-enter">
-          <div className="w-24 h-24 bg-[var(--bg-tertiary)] rounded-full flex items-center justify-center mb-8 text-rose-300">
-             <FaSignOutAlt size={48} />
+        activeTab === 'active' ? (
+          <div className="flex flex-col items-center justify-center py-32 bg-white rounded-(--radius-card) shadow-(--shadow-card) page-enter">
+            <div className="w-24 h-24 bg-(--bg-tertiary) rounded-full flex items-center justify-center mb-8 text-rose-300">
+               <FaSignOutAlt size={48} />
+            </div>
+            <h3 className="text-2xl font-bold text-(--text-primary) mb-4 font-display">من سيغادر منطقة الألعاب الآن؟</h3>
+            <p className="text-(--text-secondary) font-medium max-w-sm text-center leading-relaxed">
+              اختر الطفل من قائمة الأطفال المسجلين حالياً لحساب الفاتورة النهائية وتأكيد المغادرة.
+            </p>
           </div>
-          <h3 className="text-2xl font-bold text-[var(--text-primary)] mb-4 font-display">من سيغادر منطقة الألعاب الآن؟</h3>
-          <p className="text-[var(--text-secondary)] font-medium max-w-sm text-center leading-relaxed">
-            اختر الطفل من قائمة الأطفال المسجلين حالياً لحساب الفاتورة النهائية وتأكيد المغادرة.
-          </p>
-        </div>
+        ) : (
+          /* History Tab Content */
+          <div className="bg-white rounded-(--radius-card) shadow-(--shadow-card) overflow-hidden card-enter">
+            <div className="p-6 md:p-8 border-b border-[var(--border-light)]">
+               <h3 className="text-xl font-bold font-display text-[var(--text-primary)]">تاريخ الجلسات السابقة</h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-right border-collapse">
+                <thead>
+                  <tr className="bg-[var(--bg-tertiary)] bg-opacity-30">
+                    <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الطفل</th>
+                    <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الفرع</th>
+                    <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">المدة</th>
+                    <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase">الإجمالي</th>
+                    <th className="px-6 py-4 text-xs font-bold text-[var(--text-muted)] uppercase text-center">العمليات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-light)]">
+                  {data.sessions
+                    .filter(s => s.status === 'completed')
+                    .sort((a, b) => new Date(b.checkIn).getTime() - new Date(a.checkIn).getTime())
+                    .slice(0, 20)
+                    .map(session => {
+                      const sessionChild = data.children.find(c => c.id === session.childId);
+                      const cost = session.totalSessionCost || 0;
+                      const sessionOrders = data.cafeteriaOrders.filter(o => o.sessionId === session.id);
+                      const cafTotal = sessionOrders.reduce((s, o) => s + o.totalAmount, 0);
+                      const total = cost + cafTotal;
+
+                      return (
+                        <React.Fragment key={session.id}>
+                          <tr className="hover:bg-gray-50 transition-colors">
+                            <td className="px-6 py-4 font-bold text-[var(--text-primary)] text-sm">
+                              {sessionChild?.name || 'مجهول'}
+                            </td>
+                            <td className="px-6 py-4 text-xs font-bold text-gray-500">
+                              {data.branches.find(b => b.id === session.branchId)?.name || '-'}
+                            </td>
+                            <td className="px-6 py-4 text-xs font-medium">{formatDuration(session.durationMinutes || 0)}</td>
+                            <td className="px-6 py-4 font-extrabold text-emerald-600">{formatCurrency(total)}</td>
+                            <td className="px-6 py-4">
+                              <div className="flex justify-center gap-2">
+                                <button 
+                                  onClick={() => setPrintingSession(printingSession?.id === session.id ? null : session)} 
+                                  className="px-3 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-xl transition-all flex items-center gap-1.5 font-black text-xs shadow-sm border border-rose-100"
+                                  title="عرض الفاتورة"
+                                >
+                                  <FaSearch size={12} /> {printingSession?.id === session.id ? 'إغلاق' : 'عرض'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                          {printingSession && printingSession.id === session.id && (
+                            <tr className="bg-gray-50/50">
+                              <td colSpan={5} className="px-6 py-4">
+                                <div className="flex justify-center">
+                                  {/* Receipt Content */}
+                                  <div
+                                    style={{
+                                      direction: 'rtl',
+                                      width: '320px',
+                                      backgroundColor: '#fffef9',
+                                      boxShadow: '0 4px 16px rgba(0,0,0,0.05)',
+                                      borderRadius: '16px',
+                                      overflow: 'hidden',
+                                      border: '1px solid #e5e7eb',
+                                      padding: '20px'
+                                    }}
+                                    className="animate-fadeIn"
+                                  >
+                                    <div style={{ textAlign: 'center', marginBottom: '15px' }}>
+                                      <div style={{ fontSize: '16px', fontWeight: 900, color: '#1e1b4b' }}>🎟️ فاتورة ألعاب Kids Area</div>
+                                      <div style={{ fontSize: '11px', color: '#6366f1', fontWeight: 700 }}>{data.branches.find(b => b.id === session.branchId)?.name}</div>
+                                    </div>
+                                    
+                                    <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '10px' }}>
+                                      <div>الطفل: {sessionChild?.name}</div>
+                                      <div>الدخول: {formatTime(session.checkIn)}</div>
+                                      <div>الخروج: {formatTime(session.checkOut || '')}</div>
+                                      <div>المدة: {formatDuration(session.durationMinutes || 0)}</div>
+                                    </div>
+                                    
+                                    <div style={{ borderTop: '1px dashed #e0e7ff', margin: '10px 0' }} />
+                                    
+                                    {sessionOrders.length > 0 && (
+                                      <>
+                                        <div style={{ fontSize: '11px', fontWeight: 700, marginBottom: '5px' }}>طلبات الكافتيريا:</div>
+                                        <div style={{ fontSize: '11px' }}>
+                                          {sessionOrders.flatMap(o => o.items).map((item: any, idx: number) => (
+                                            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                                              <span>{item.qty} × {item.menuItemName}</span>
+                                              <span>{formatCurrency(item.subtotal)}</span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                        <div style={{ borderTop: '1px dashed #e0e7ff', margin: '10px 0' }} />
+                                      </>
+                                    )}
+                                    
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', padding: '8px 12px', borderRadius: '8px' }}>
+                                      <span style={{ fontSize: '12px', fontWeight: 700 }}>الإجمالي الكلي:</span>
+                                      <span style={{ fontSize: '16px', fontWeight: 900, color: '#059669' }}>{formatCurrency(total)}</span>
+                                    </div>
+                                    
+                                    <div className="mt-4 flex gap-2">
+                                      <Button size="sm" fullWidth onClick={() => window.print()} className="h-8 text-[11px] font-black"><FaPrint /> طباعة</Button>
+                                      <Button size="sm" variant="outline" fullWidth onClick={() => setPrintingSession(null)} className="h-8 text-[11px] font-bold text-gray-500 border-gray-200">إغلاق</Button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
       )}
 
       {/* Confirmation Modal */}
@@ -301,12 +459,129 @@ const CheckOutPage: React.FC = () => {
            <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-6">
               <FaMoneyBillWave size={40} />
            </div>
-           <h3 className="text-2xl font-bold text-[var(--text-primary)] mb-2 font-display">تأكيد تحصيل {formatCurrency(grandTotal)}</h3>
-           <p className="text-[var(--text-secondary)] font-medium">
+           <h3 className="text-2xl font-bold text-(--text-primary) mb-2 font-display">تأكيد تحصيل {formatCurrency(grandTotal)}</h3>
+           <p className="text-(--text-secondary) font-medium">
              بمجرد التأكيد سيتم إنهاء الجلسة وتسجيل الإيراد في النظام المالي تلقائياً. هل أنت متأكد؟
            </p>
         </div>
       </Modal>
+      {/* 80mm Thermal Receipt Layout for Printing ONLY */}
+      {printingSession && (
+        <div id="thermal-print-area" className="hidden print:block text-black bg-white p-4 font-mono text-[12px] leading-tight text-right w-[80mm] max-w-[80mm] mx-auto" style={{ direction: 'rtl' }}>
+          <style dangerouslySetInnerHTML={{ __html: `
+            @media print {
+              body * {
+                visibility: hidden !important;
+              }
+              #thermal-print-area, #thermal-print-area * {
+                visibility: visible !important;
+              }
+              #thermal-print-area {
+                position: absolute !important;
+                left: 0 !important;
+                right: 0 !important;
+                top: 0 !important;
+                width: 76mm !important;
+                max-width: 76mm !important;
+                margin: 0 auto !important;
+                padding: 2mm !important;
+                color: #000 !important;
+                background: #fff !important;
+              }
+              @page {
+                size: 80mm auto;
+                margin: 0 !important;
+              }
+            }
+          `}} />
+          
+          {/* Header */}
+          <div className="text-center space-y-1 mb-3">
+            <h2 className="text-base font-bold tracking-tight">🎟️ فاتورة ألعاب Kids Area</h2>
+            <p className="text-[10px] font-bold">{data.branches.find(b => b.id === printingSession.branchId)?.name || 'الفرع الرئيسي'}</p>
+            <p className="text-[9px] text-gray-500">تاريخ الطباعة: {formatCurrency(0).replace('0.00', '') /* dummy to use formatCurrency if needed or just use plain text */} {new Date().toLocaleDateString('en-GB')}</p>
+          </div>
+          
+          <div className="border-t border-dashed border-black my-2" />
+          
+          {/* Metadata */}
+          <div className="space-y-1 text-[10px]">
+            <div className="flex justify-between">
+              <span>الطفل:</span>
+              <span className="font-bold">{(data?.children || []).find(c => c.id === printingSession.childId)?.name || 'مجهول'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>وقت الدخول:</span>
+              <span>{formatTime(printingSession.checkIn)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>وقت الخروج:</span>
+              <span>{formatTime(printingSession.checkOut || '')}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>المدة:</span>
+              <span>{formatDuration(printingSession.durationMinutes || 0)}</span>
+            </div>
+          </div>
+          
+          <div className="border-t border-dashed border-black my-2" />
+          
+          {/* Cafeteria Items if any */}
+          {data.cafeteriaOrders.filter(o => o.sessionId === printingSession.id).length > 0 && (
+            <>
+              <div className="text-[10px] font-bold mb-1">طلبات الكافتيريا:</div>
+              <table className="w-full text-[10px] text-right">
+                <thead>
+                  <tr className="border-b border-black">
+                    <th className="pb-1 text-right">الصنف</th>
+                    <th className="pb-1 text-center w-10">الكمية</th>
+                    <th className="pb-1 text-left w-16">الإجمالي</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.cafeteriaOrders
+                    .filter(o => o.sessionId === printingSession.id)
+                    .flatMap(o => o.items)
+                    .map((item: any, idx: number) => (
+                      <tr key={idx} className="border-b border-dotted border-gray-300">
+                        <td className="py-1">
+                          <span className="block font-bold">{item.menuItemName}</span>
+                          <span className="text-[8px] text-gray-700">@ {formatCurrency(item.unitPrice)}</span>
+                        </td>
+                        <td className="py-1 text-center font-bold">{item.qty}</td>
+                        <td className="py-1 text-left font-bold">{formatCurrency(item.subtotal)}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+              <div className="border-t border-dashed border-black my-2" />
+            </>
+          )}
+          
+          {/* Total */}
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs font-bold">
+              <span>الإجمالي الكلي:</span>
+              <span>
+                {formatCurrency(
+                  (printingSession.totalSessionCost || 0) + 
+                  data.cafeteriaOrders
+                    .filter(o => o.sessionId === printingSession.id)
+                    .reduce((s, o) => s + o.totalAmount, 0)
+                )}
+              </span>
+            </div>
+          </div>
+          
+          <div className="border-t border-dashed border-black my-3" />
+          
+          {/* Footer */}
+          <div className="text-center space-y-0.5 text-[9px] text-gray-800">
+            <p className="font-bold">شكراً لزيارتكم!</p>
+            <p>نظام Kids Area لإدارة ألعاب الأطفال</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -15,4 +15,5 @@ export interface Session {
   status: SessionStatus;
   notes: string;
   createdBy: string;
+  shiftId?: string | null;
 }

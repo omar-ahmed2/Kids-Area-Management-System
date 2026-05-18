@@ -78,36 +78,7 @@ const SettingsPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Password Reset */}
-        <div className="bg-white p-8 rounded-[var(--radius-card)] shadow-[var(--shadow-card)] card-enter">
-          <h2 className="text-xl font-bold font-display text-[var(--text-primary)] mb-8 flex items-center gap-3">
-            <span className="text-rose-500"><FaLock /></span> تغيير كلمة المرور
-          </h2>
-          <form onSubmit={handlePasswordChange} className="space-y-6">
-             <Input 
-              label="كلمة المرور الحالية" 
-              type="password" 
-              placeholder="••••••••"
-              value={passwordForm.current}
-              onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
-            />
-             <Input 
-              label="كلمة المرور الجديدة" 
-              type="password" 
-              placeholder="••••••••"
-              value={passwordForm.new}
-              onChange={(e) => setPasswordForm({ ...passwordForm, new: e.target.value })}
-            />
-             <Input 
-              label="تأكيد كلمة المرور الجديدة" 
-              type="password" 
-              placeholder="••••••••"
-              value={passwordForm.confirm}
-              onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
-            />
-            <Button type="submit" fullWidth>تحديث كلمة المرور</Button>
-          </form>
-        </div>
+        
 
         {/* Business Settings */}
         <div className="bg-white p-8 rounded-[var(--radius-card)] shadow-[var(--shadow-card)] card-enter">
